@@ -1,0 +1,55 @@
+name: Build LAN Video V8.1 HW APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract source
+        shell: bash
+        run: |
+          ZIP=$(find . -type f -name 'LanVideo-Player-V8-HW-OneUpload.zip' -print -quit)
+          test -n "$ZIP"
+          mkdir -p source-v8
+          unzip -oq "$ZIP" -d source-v8
+          ROOT=$(find source-v8 -type f -name settings.gradle -print -quit)
+          test -n "$ROOT"
+          PROJECT_DIR=$(dirname "$ROOT")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle :app:assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LAN-Video-V8.1-HW-debug
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
